@@ -51,7 +51,7 @@ $("replyForm").onsubmit=async e=>{e.preventDefault();if(!active)return;let msg=$
 
 const modules={
  customers:['Customer Management','Search customer accounts and manage account access.'],wallets:['Wallet Management','Review customer wallet balances and wallet activity.'],funding:['Wallet Funding','Review Paystack wallet-funding records and payment status.'],
- transactions:['Transactions','Read-only view of existing transaction and VTU records.'],plans:['Data Plan Management','Manage available data plans and their prices.'],networks:['Network Management','Manage supported mobile networks and availability.'],airtime:['Airtime Services','Review airtime services and commission settings.'],orders:['Orders Management','Review customer orders and fulfilment status.'],referrals:['Referral Management','Review referral codes, referrals and reward records.'],cashback:['Cashback','Manage cashback campaigns and customer rewards.'],profit:['Profit & Withdrawals','Review completed-sale profit and manage manual bank withdrawals.'],notifications:['Notifications & Announcements','Prepare customer announcements and service notices.'],reports:['Reports & Analytics','Review sales, wallet funding and service performance.'],settings:['Admin Settings','Configure administrator preferences and portal settings.']
+ transactions:['Transactions','Read-only view of existing transaction and VTU records.'],plans:['Data Plan Management','Manage available data plans and their prices.'],networks:['Network Management','Manage supported mobile networks and availability.'],airtime:['Airtime Services','Review airtime services and commission settings.'],orders:['Orders Management','Review customer orders and fulfilment status.'],referrals:['Referral Management','Review referral codes, referrals and reward records.'],cashback:['Cashback','Manage cashback campaigns and customer rewards.'],profit:['Profit & Withdrawals','Review completed sales revenue, profit and manage manual withdrawals.'],notifications:['Notifications & Announcements','Prepare customer announcements and service notices.'],reports:['Reports & Analytics','Review sales, wallet funding and service performance.'],settings:['Admin Settings','Configure administrator preferences and portal settings.']
 };
 function moduleCard(title,desc){return `<div class="panel"><h3>${esc(title)}</h3><p class="muted" style="font-size:13px;line-height:1.6">${esc(desc)}</p><span class="status">Supabase connection pending</span></div>`}
 async function showModule(page){const [h,d]=modules[page]||['Management',''];$('dashPage').classList.add('hidden');$('ticketsPage').classList.add('hidden');$('modulePage').classList.remove('hidden');$('title').textContent=h;$('moduleHeading').textContent=h;$('moduleDescription').textContent=d;$('refreshTransactions').classList.toggle('hidden',page!=='transactions');
@@ -64,16 +64,16 @@ async function showModule(page){const [h,d]=modules[page]||['Management',''];$('
 async function showProfit(){
  const box=$('moduleBody');
  box.innerHTML=`
- <div class="notice">Completed purchases are counted as sales revenue. Supplier cost is shown separately for internal accounting; profit remains separate. A withdrawal request reserves profit; it does not transfer money. Transfer funds manually from the business bank account before marking a request as Paid.</div>
+ <div class="notice">Completed, non-refunded purchases are counted as recorded sales revenue. Profit is shown separately. The remaining revenue figure is calculated after pending and paid withdrawal requests; it does not verify that cash has been received or settled. A withdrawal request does not transfer money. Only transfer funds you have actually received, then mark the request as Paid.</div>
  <div class="stats sales-stats" style="margin-top:14px">
   <div class="stat"><small>TOTAL SALES REVENUE</small><div class="num" id="pSales">—</div></div>
   <div class="stat"><small>TOTAL COMPLETED-SALE PROFIT</small><div class="num" id="pTotal">—</div></div>
-  <div class="stat"><small>AVAILABLE PROFIT</small><div class="num" id="pAvailable">—</div></div>
+  <div class="stat"><small>RECORDED REVENUE REMAINING</small><div class="num" id="pAvailable">—</div></div>
   <div class="stat"><small>PENDING WITHDRAWALS</small><div class="num" id="pPending">—</div></div>
   <div class="stat"><small>TOTAL WITHDRAWN</small><div class="num" id="pWithdrawn">—</div></div>
  </div>
  <div class="panel">
-  <div class="panelhead"><h3>Request a profit withdrawal</h3></div>
+  <div class="panelhead"><h3>Request a business withdrawal</h3></div>
   <form id="profitRequest">
    <div class="module-grid">
     <div class="field"><label>Amount (₦)</label><input name="amount" type="number" min="0.01" step="0.01" required placeholder="Enter amount"></div>
@@ -94,7 +94,7 @@ async function showProfit(){
   const r=await profitCall({action:"summary"});
   $('pSales').textContent=money(r.total_sales_revenue);
   $('pTotal').textContent=money(r.total_profit);
-  $('pAvailable').textContent=money(r.available_profit);
+  $('pAvailable').textContent=money(r.available_business_revenue);
   $('pPending').textContent=money(r.pending_withdrawals);
   $('pWithdrawn').textContent=money(r.total_withdrawn);
   const rows=Array.isArray(r.withdrawals)?r.withdrawals:[];
@@ -127,7 +127,7 @@ async function showProfit(){
   const b=$('profitSubmit');b.disabled=true;b.textContent="Submitting…";
   try{
    await profitCall({action:"request_withdrawal",amount,bank_name:String(fd.get('bank_name')||'').trim()||null,account_name:String(fd.get('account_name')||'').trim()||null,account_number:String(fd.get('account_number')||'').trim()||null,admin_note:String(fd.get('admin_note')||'').trim()||null});
-   form.reset();alertBox($('profitMessage'),"Withdrawal request created and reserved successfully.",true);await load();
+   form.reset();alertBox($('profitMessage'),"Business withdrawal request created and reserved successfully.",true);await load();
   }catch(err){alertBox($('profitMessage'),err.message)}
   finally{b.disabled=false;b.textContent="Request withdrawal"}
  };
