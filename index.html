@@ -77,11 +77,12 @@ async function showProfit(){
   <form id="profitRequest">
    <div class="module-grid">
     <div class="field"><label>Amount (₦)</label><input name="amount" type="number" min="0.01" step="0.01" required placeholder="Enter amount"></div>
-    <div class="field"><label>Bank name (optional)</label><input name="bank_name" maxlength="100" placeholder="Bank name"></div>
-    <div class="field"><label>Account name (optional)</label><input name="account_name" maxlength="150" placeholder="Account holder"></div>
-    <div class="field"><label>Account number (optional)</label><input name="account_number" inputmode="numeric" maxlength="20" placeholder="Bank account number"></div>
+    <div class="field"><label>Receiving bank / wallet</label><input name="bank_name" maxlength="100" placeholder="e.g. OPay" autocomplete="organization" required></div>
+    <div class="field"><label>Account name</label><input name="account_name" maxlength="150" placeholder="Name on the account" autocomplete="name" required></div>
+    <div class="field"><label>Account number</label><input name="account_number" inputmode="numeric" maxlength="10" placeholder="10-digit account number" autocomplete="off" required></div>
    </div>
    <div class="field"><label>Admin note (optional)</label><textarea name="admin_note" maxlength="1000" placeholder="Optional note"></textarea></div>
+   <div class="notice" style="margin:12px 0">Your receiving account details will be attached to this request so you can copy them while arranging the transfer. SwiftData does not send the money automatically.</div>
    <div id="profitMessage" class="alert hidden"></div>
    <button id="profitSubmit" class="btn primary">Request withdrawal</button>
   </form>
@@ -100,15 +101,22 @@ async function showProfit(){
   const rows=Array.isArray(r.withdrawals)?r.withdrawals:[];
   $('withdrawalRows').innerHTML=rows.length?`<div class="tablewrap"><table><thead><tr><th>Requested</th><th>Amount</th><th>Bank details</th><th>Status</th><th>Transfer reference</th><th>Admin note</th><th>Action</th></tr></thead><tbody>${rows.map(w=>`<tr>
    <td>${esc(date(w.requested_at))}</td><td><strong>${esc(money(w.amount))}</strong></td>
-   <td>${esc(w.bank_name||'—')}<br>${esc(w.account_name||'')}<br>${esc(w.account_number||'')}</td>
+   <td><strong>${esc(w.bank_name||'—')}</strong><br>${esc(w.account_name||'')}<br><span>${esc(w.account_number||'')}</span><br><button type="button" class="btn secondary" data-copy-details="${esc(w.id)}">Copy details</button></td>
    <td><span class="status ${w.status==='paid'?'resolved':w.status==='rejected'?'closed':'in_progress'}">${esc(w.status||'pending')}</span></td>
    <td>${esc(w.transfer_reference||'—')}</td><td>${esc(w.admin_note||'—')}</td>
    <td>${w.status==='pending'?`<button class="btn primary" data-paid="${esc(w.id)}">Mark paid</button> <button class="btn ghost" data-reject="${esc(w.id)}">Reject</button>`:'—'}</td>
   </tr>`).join('')}</tbody></table></div>`:'<div class="empty">No withdrawal requests yet.</div>';
+  $('withdrawalRows').querySelectorAll('[data-copy-details]').forEach(b=>b.onclick=async()=>{
+   const w=rows.find(x=>String(x.id)===b.dataset.copyDetails); if(!w)return;
+   const details=`Bank / wallet: ${w.bank_name||''}\nAccount name: ${w.account_name||''}\nAccount number: ${w.account_number||''}\nAmount: ${money(w.amount)}`;
+   try{await navigator.clipboard.writeText(details);alertBox($('profitMessage'),"Receiving account details copied.",true)}catch(e){prompt("Copy these receiving details:",details)}
+  });
   $('withdrawalRows').querySelectorAll('[data-paid]').forEach(b=>b.onclick=async()=>{
-   const ref=prompt("Enter the bank transfer reference after you have manually sent the money:");
+   if(!confirm("Only continue if you have already sent the money and the transfer shows SUCCESSFUL. SwiftData cannot verify or send the transfer. Have you completed the transfer successfully?"))return;
+   const ref=prompt("Enter the transaction reference from the successful transfer receipt:");
    if(ref===null)return;
-   if(!ref.trim()){alertBox($('profitMessage'),"A transfer reference is required before marking this request as paid.");return}
+   if(!ref.trim()){alertBox($('profitMessage'),"A successful transfer reference is required.");return}
+   if(!confirm("Confirm that the money has actually reached the receiving account and this reference belongs to that successful transfer?"))return;
    b.disabled=true;
    try{await profitCall({action:"update_withdrawal",id:b.dataset.paid,status:"paid",transfer_reference:ref.trim()});alertBox($('profitMessage'),"Withdrawal marked as paid.",true);await load()}
    catch(e){alertBox($('profitMessage'),e.message);b.disabled=false}
@@ -124,9 +132,12 @@ async function showProfit(){
   e.preventDefault();
   const form=e.currentTarget,fd=new FormData(form),amount=Number(fd.get('amount'));
   if(!Number.isFinite(amount)||amount<=0){alertBox($('profitMessage'),"Enter a valid withdrawal amount.");return}
+  const bankName=String(fd.get('bank_name')||'').trim(),accountName=String(fd.get('account_name')||'').trim(),accountNumber=String(fd.get('account_number')||'').trim();
+  if(!bankName||!accountName||!accountNumber){alertBox($('profitMessage'),"Enter the receiving bank/wallet, account name and account number.");return}
+  if(!/^\d{10}$/.test(accountNumber)){alertBox($('profitMessage'),"Enter a valid 10-digit Nigerian bank account number.");return}
   const b=$('profitSubmit');b.disabled=true;b.textContent="Submitting…";
   try{
-   await profitCall({action:"request_withdrawal",amount,bank_name:String(fd.get('bank_name')||'').trim()||null,account_name:String(fd.get('account_name')||'').trim()||null,account_number:String(fd.get('account_number')||'').trim()||null,admin_note:String(fd.get('admin_note')||'').trim()||null});
+   await profitCall({action:"request_withdrawal",amount,bank_name:bankName,account_name:accountName,account_number:accountNumber,admin_note:String(fd.get('admin_note')||'').trim()||null});
    form.reset();alertBox($('profitMessage'),"Business withdrawal request created and reserved successfully.",true);await load();
   }catch(err){alertBox($('profitMessage'),err.message)}
   finally{b.disabled=false;b.textContent="Request withdrawal"}
